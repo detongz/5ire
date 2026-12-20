@@ -304,6 +304,7 @@
   "Dynamic.deploymentId": "Deployment ID",
   "Provider.Model.Deleted": "El modelo {{model}} ha sido eliminado.",
   "Provider.Model.ApiModelNameCannotBeChanged": "El nombre del modelo obtenido por API no se puede modificar.",
+  "Provider.Model.FetchModelsFailed": "No se pudieron cargar los modelos. Comprueba la clave API y la URL base de la API.",
   "Common.Action.Clear": "Limpiar",
   "Input.Hint.EnterSubmitEscCancel": "Enter para confirmar, Esc para cancelar.",
   "Settings.Notification.NoValidBackupFound": "No se encontró respaldo válido. La actualización cambió la estructura de configuración; por favor respáldala de nuevo.",

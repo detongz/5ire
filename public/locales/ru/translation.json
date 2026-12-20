@@ -308,6 +308,7 @@
   "Dynamic.deploymentId": "Идентификатор развертывания",
   "Provider.Model.Deleted": "Модель {{model}} была удалена.",
   "Provider.Model.ApiModelNameCannotBeChanged": "Имя модели, полученное через API, не может быть изменено.",
+  "Provider.Model.FetchModelsFailed": "Не удалось загрузить модели. Проверьте ключ API и базовый URL API.",
   "Common.Action.Clear": "Очистить",
   "Input.Hint.EnterSubmitEscCancel": "Нажмите Enter для подтверждения, Esc для отмены.",
   "Settings.Notification.NoValidBackupFound": "Доступные данные резервной копии не найдены. Обновление продукта обновило структуру конфигурации, и старая резервная копия больше не применяется. Пожалуйста, сделайте резервную копию еще раз.",

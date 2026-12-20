@@ -298,6 +298,7 @@
   "Dynamic.deploymentId": "Deployment ID",
   "Provider.Model.Deleted": "模型 {{model}} 已被删除。",
   "Provider.Model.ApiModelNameCannotBeChanged": "API 接口获取的模型名称不可修改.",
+  "Provider.Model.FetchModelsFailed": "获取模型列表失败，请检查 API 密钥和 API 根路径。",
   "Common.Action.Clear": "清除",
   "Input.Hint.EnterSubmitEscCancel": "回车确认，Esc 取消",
   "Settings.Notification.NoValidBackupFound": "未找到可用备份数据，产品升级更新了配置结构，旧备份不再适用，请重新备份。",

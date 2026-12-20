@@ -304,6 +304,7 @@
   "Dynamic.deploymentId": "Deployment ID",
   "Provider.Model.Deleted": "Modell {{model}} wurde gelöscht.",
   "Provider.Model.ApiModelNameCannotBeChanged": "Der über die API abgerufene Modellname kann nicht geändert werden.",
+  "Provider.Model.FetchModelsFailed": "Modelle konnten nicht geladen werden. Bitte prüfen Sie API-Schlüssel und API-Basis-URL.",
   "Common.Action.Clear": "Leeren",
   "Input.Hint.EnterSubmitEscCancel": "Enter zum Bestätigen, Esc zum Abbrechen.",
   "Settings.Notification.NoValidBackupFound": "Keine gültigen Backups gefunden. Produkt-Upgrade hat die Konfigstruktur aktualisiert; altes Backup ist nicht mehr anwendbar. Bitte erneut sichern.",

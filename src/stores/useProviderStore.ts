@@ -466,7 +466,7 @@ const useProviderStore = create<IProviderStore>((set, get) => ({
     let $models: IChatModelConfig[] = [];
     if (provider.modelsEndpoint) {
       // 为每个提供商生成唯一的缓存键
-      const cacheKey = `${provider.name}_${provider.apiBase}_${provider.modelsEndpoint}`;
+      const cacheKey = `${provider.name}_${provider.apiBase}_${provider.modelsEndpoint}_${provider.apiKey || ''}`;
       const now = Date.now();
 
       // 检查缓存是否有效且未过期，同时确保不是强制刷新
@@ -493,6 +493,11 @@ const useProviderStore = create<IProviderStore>((set, get) => ({
               signal: options?.signal,
             },
           );
+          if (!resp.ok) {
+            throw new Error(
+              `Failed to fetch models: ${resp.status} ${resp.statusText}`,
+            );
+          }
           const data = await resp.json();
           $models = (data.models || data.data || [])
             .filter(
@@ -515,6 +520,9 @@ const useProviderStore = create<IProviderStore>((set, get) => ({
             timestamp: now,
           };
         } catch (e) {
+          if (e instanceof Error && e.name === 'AbortError') {
+            throw e;
+          }
           $models = [ErrorModel];
         }
       }

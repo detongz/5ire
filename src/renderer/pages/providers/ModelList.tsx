@@ -1,10 +1,10 @@
 import {
+  Button,
   Combobox,
-  Option,
+  type ComboboxProps,
   List,
   ListItem,
-  ComboboxProps,
-  Button,
+  Option,
   Skeleton,
   SkeletonItem,
 } from '@fluentui/react-components';
@@ -14,15 +14,16 @@ import {
   bundleIcon,
   CaretRight16Regular,
 } from '@fluentui/react-icons';
-import { IChatModelConfig, IChatProviderConfig } from 'providers/types';
-import { useState, useCallback, useEffect, useMemo } from 'react';
+import { ERROR_MODEL } from 'consts';
+import useUI from 'hooks/useUI';
+import { getBuiltInProvider } from 'providers';
+import type { IChatModelConfig, IChatProviderConfig, ProviderType } from 'providers/types';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import TooltipIcon from 'renderer/components/TooltipIcon';
 import useProviderStore from 'stores/useProviderStore';
-import { ERROR_MODEL } from 'consts';
-import useUI from 'hooks/useUI';
-import ModelFormDrawer from './ModelFormDrawer';
 import ModelCapabilityTag from './ModelCapabilityTag';
+import ModelFormDrawer from './ModelFormDrawer';
 
 const AddIcon = bundleIcon(AddCircleFilled, AddCircleRegular);
 
@@ -45,16 +46,24 @@ export default function ModelList({ height = 400 }: { height?: number }) {
     setQuery(data.optionText ?? '');
   };
 
+  const requestIdRef = useRef(0);
+
   const loadModels = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
     try {
       if (provider.modelsEndpoint) {
         setLoading(true);
       }
-      setModels(await getModels(provider, { withDisabled: true }));
+      const loadedModels = await getModels(provider, { withDisabled: true });
+      if (requestId === requestIdRef.current) {
+        setModels(loadedModels);
+      }
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
-  }, [provider.name, provider.models]);
+  }, [getModels, provider]);
 
   const filteredModels = useMemo(
     () =>
@@ -68,22 +77,30 @@ export default function ModelList({ height = 400 }: { height?: number }) {
     [query, models],
   );
 
-  useEffect(() => {
-    loadModels();
-    return () => {
-      setLoading(false);
-      setModels([]);
-    };
-  }, [provider?.name, provider?.models]);
+  const hasFetchError = useMemo(
+    () => models.some((model) => model.name === ERROR_MODEL),
+    [models],
+  );
 
   useEffect(() => {
-    if (provider.modelsEndpoint && provider.apiKey && provider.apiBase) {
+    const isApiKeyOptional = getBuiltInProvider(
+      provider.name as ProviderType,
+    )?.options?.isApiKeyOptional;
+    if (
+      provider.modelsEndpoint &&
+      provider.apiBase &&
+      (provider.apiKey || isApiKeyOptional)
+    ) {
       loadModels();
     } else {
+      requestIdRef.current += 1;
       setLoading(false);
       setModels([]);
     }
-  }, [provider.apiKey, provider.apiBase]);
+    return () => {
+      requestIdRef.current += 1;
+    };
+  }, [loadModels, provider.apiBase, provider.apiKey, provider.modelsEndpoint, provider.name]);
 
   if (loading) {
     return (
@@ -152,7 +169,11 @@ export default function ModelList({ height = 400 }: { height?: number }) {
       >
         {filteredModels.length === 0 ? (
           <div className="flex flex-col justify-center items-center h-96">
-            <p className="tips">{t('Common.NoModels')}</p>
+            <p className="tips">
+              {hasFetchError
+                ? t('Provider.Model.FetchModelsFailed')
+                : t('Common.NoModels')}
+            </p>
           </div>
         ) : (
           <List>
