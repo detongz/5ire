@@ -1,31 +1,31 @@
 import {
+  Button,
   Dialog,
+  DialogActions,
+  DialogBody,
+  DialogContent,
   DialogSurface,
   DialogTitle,
-  DialogContent,
-  DialogActions,
   DialogTrigger,
-  DialogBody,
-  Button,
-  Field,
   Dropdown,
+  Field,
   Option,
-  Textarea,
-  OptionOnSelectData,
-  SelectionEvents,
+  type OptionOnSelectData,
+  type SelectionEvents,
   SpinButton,
-  SpinButtonChangeEvent,
-  SpinButtonOnChangeData,
+  type SpinButtonChangeEvent,
+  type SpinButtonOnChangeData,
+  Textarea,
 } from '@fluentui/react-components';
-import Mousetrap from 'mousetrap';
-import { useTranslation } from 'react-i18next';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import useChatStore from 'stores/useChatStore';
-import useAuthStore from 'stores/useAuthStore';
-import { IChatModelConfig, IChatProviderConfig } from 'providers/types';
 import { DEFAULT_TEMPERATURE, ERROR_MODEL, TEMP_CHAT_ID } from 'consts';
-import useProviderStore from 'stores/useProviderStore';
 import { find } from 'lodash';
+import Mousetrap from 'mousetrap';
+import type { IChatModelConfig, IChatProviderConfig } from 'providers/types';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import useAuthStore from 'stores/useAuthStore';
+import useChatStore from 'stores/useChatStore';
+import useProviderStore from 'stores/useProviderStore';
 import ToolStatusIndicator from './ToolStatusIndicator';
 
 export default function FolderSettingsDialog({
@@ -69,13 +69,17 @@ export default function FolderSettingsDialog({
 
   const loadModels = useCallback(
     async (providerName: string) => {
-      const $models = await getModels(getAvailableProvider(providerName));
+      const $models = (
+        await getModels(getAvailableProvider(providerName))
+      ).filter((model) => model.name !== ERROR_MODEL);
       setModels($models);
       const $model =
         find($models, { name: folder?.model }) ||
         find($models, { isDefault: true }) ||
         $models[0];
-      setFolderModel($model.name);
+      if ($model) {
+        setFolderModel($model.name);
+      }
     },
     [folder?.id, folder?.model, models],
   );

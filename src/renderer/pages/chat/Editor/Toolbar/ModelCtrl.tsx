@@ -9,10 +9,11 @@ import {
   MenuTrigger,
 } from '@fluentui/react-components';
 import { ChevronDownRegular } from '@fluentui/react-icons';
-import { IChat, IChatContext } from 'intellichat/types';
+import { ERROR_MODEL } from 'consts';
+import type { IChat, IChatContext } from 'intellichat/types';
 import { find } from 'lodash';
 import Mousetrap from 'mousetrap';
-import { IChatModelConfig, IChatProviderConfig } from 'providers/types';
+import type { IChatModelConfig, IChatProviderConfig } from 'providers/types';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Spinner from 'renderer/components/Spinner';
@@ -75,8 +76,17 @@ export default function ModelCtrl({
         const $models = await getModels(provider, {
           signal: abortController.current.signal,
         });
-        setModels($models);
-        const defaultModel = find($models, { isDefault: true }) || $models[0];
+        const selectableModels = $models.filter(
+          (model) => model.name !== ERROR_MODEL,
+        );
+        setModels(selectableModels);
+        const defaultModel =
+          find(selectableModels, { isDefault: true }) || selectableModels[0];
+        if (!defaultModel) {
+          setIsModelsLoaded(false);
+          setLoading(false);
+          return;
+        }
         const ctxProvider = ctx.getProvider();
         const ctxModel = ctx.getModel();
         if (ctxProvider?.name === provider.name) {

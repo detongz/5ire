@@ -83,13 +83,12 @@ export default function ModelList({ height = 400 }: { height?: number }) {
   );
 
   useEffect(() => {
-    const isApiKeyOptional = getBuiltInProvider(
-      provider.name as ProviderType,
-    )?.options?.isApiKeyOptional;
+    const isApiKeyOptional =
+      getBuiltInProvider(provider.name as ProviderType)?.options
+        ?.isApiKeyOptional || !provider.schema.includes('key');
     if (
-      provider.modelsEndpoint &&
-      provider.apiBase &&
-      (provider.apiKey || isApiKeyOptional)
+      !provider.modelsEndpoint ||
+      (provider.apiBase && (provider.apiKey || isApiKeyOptional))
     ) {
       loadModels();
     } else {
@@ -100,7 +99,14 @@ export default function ModelList({ height = 400 }: { height?: number }) {
     return () => {
       requestIdRef.current += 1;
     };
-  }, [loadModels, provider.apiBase, provider.apiKey, provider.modelsEndpoint, provider.name]);
+  }, [
+    loadModels,
+    provider.apiBase,
+    provider.apiKey,
+    provider.modelsEndpoint,
+    provider.name,
+    provider.schema,
+  ]);
 
   if (loading) {
     return (
