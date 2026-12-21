@@ -83,8 +83,10 @@ export default function ModelCtrl({
         const defaultModel =
           find(selectableModels, { isDefault: true }) || selectableModels[0];
         if (!defaultModel) {
+          isChanged.current = false;
+          const ctxModel = ctx.getModel();
           setCurProvider(ctx.getProvider());
-          setCurModel(ctx.getModel());
+          setCurModel(ctxModel?.name === ERROR_MODEL ? undefined : ctxModel);
           setIsModelsLoaded(false);
           setLoading(false);
           return;
