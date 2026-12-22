@@ -10,6 +10,7 @@ import {
 } from '@fluentui/react-components';
 import { ChevronDownRegular } from '@fluentui/react-icons';
 import { ERROR_MODEL } from 'consts';
+import useToast from 'hooks/useToast';
 import type { IChat, IChatContext } from 'intellichat/types';
 import { find } from 'lodash';
 import Mousetrap from 'mousetrap';
@@ -32,6 +33,7 @@ export default function ModelCtrl({
   ctx: IChatContext;
 }) {
   const { t } = useTranslation();
+  const { notifyError } = useToast();
   const editStage = useChatStore((state) => state.editStage);
   const { getAvailableProviders, getModels } = useProviderStore();
   const providers = useMemo(() => {
@@ -44,6 +46,7 @@ export default function ModelCtrl({
   const isChanged = useRef(false);
   const [isModelsLoaded, setIsModelsLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [hasFetchError, setHasFetchError] = useState(false);
   const [menuModelOpen, setMenuModelOpen] = useState(false);
   const [menuProviderOpen, setMenuProviderOpen] = useState(false);
   const abortController = useRef<AbortController | null>(null);
@@ -67,59 +70,56 @@ export default function ModelCtrl({
     async function (provider: IChatProviderConfig) {
       setIsModelsLoaded(false);
       setLoading(true);
+      setHasFetchError(false);
       setModels([]);
       if (abortController.current) {
         abortController.current.abort();
       }
       abortController.current = new AbortController();
+      const { signal } = abortController.current;
+      let loaded: IChatModelConfig[] | undefined;
       try {
-        const $models = await getModels(provider, {
-          signal: abortController.current.signal,
-        });
-        const selectableModels = $models.filter(
-          (model) => model.name !== ERROR_MODEL,
-        );
-        setModels(selectableModels);
-        const defaultModel =
-          find(selectableModels, { isDefault: true }) || selectableModels[0];
-        if (!defaultModel) {
-          isChanged.current = false;
-          const ctxModel = ctx.getModel();
-          setCurProvider(ctx.getProvider());
-          setCurModel(ctxModel?.name === ERROR_MODEL ? undefined : ctxModel);
-          setIsModelsLoaded(false);
-          setLoading(false);
-          return;
-        }
-        const ctxProvider = ctx.getProvider();
-        const ctxModel = ctx.getModel();
-        if (ctxProvider?.name === provider.name) {
-          const $model = find($models, { name: ctxModel.name });
-          if ($model) {
-            setCurModel($model);
-            setIsModelsLoaded(true);
-            setLoading(false);
-            return;
-          }
-        } else {
-          editStage(chat.id, {
-            provider: provider.name,
-            model: defaultModel.name,
-          });
-        }
-        setCurModel(defaultModel);
-        setIsModelsLoaded(true);
-        setLoading(false);
-      } catch (err: any) {
-        if (err.name === 'AbortError') {
-          return;
-        }
-        captureException(err);
-        setIsModelsLoaded(false);
-        setLoading(false);
+        loaded = await getModels(provider, { signal });
+      } catch (err) {
+        if (signal.aborted) return;
+        captureException(err instanceof Error ? err : String(err));
       }
+      if (signal.aborted) return;
+
+      const selectable = (loaded ?? []).filter((m) => m.name !== ERROR_MODEL);
+      const defaultModel = find(selectable, { isDefault: true }) || selectable[0];
+      const ctxProvider = ctx.getProvider();
+      const ctxModel = ctx.getModel();
+      const committed = ctxModel?.name === ERROR_MODEL ? undefined : ctxModel;
+      const switching = ctxProvider?.name !== provider.name;
+      setModels(selectable);
+      setLoading(false);
+      if (!defaultModel) {
+        const failed = !loaded || loaded.some((m) => m.name === ERROR_MODEL);
+        setHasFetchError(failed);
+        isChanged.current = false;
+        setCurProvider(ctxProvider);
+        setCurModel(committed);
+        if (switching) {
+          const message = failed
+            ? t('Provider.Model.FetchModelsFailed')
+            : t('Common.NoModels');
+          notifyError(`${provider.name}: ${message}`);
+        }
+        return;
+      }
+
+      if (switching) {
+        editStage(chat.id, { provider: provider.name, model: defaultModel.name });
+        setCurModel(defaultModel);
+      } else {
+        // Refreshing the list must not replace the model used by the chat.
+        const current = find(selectable, { name: committed?.name });
+        setCurModel(current ?? committed ?? defaultModel);
+      }
+      setIsModelsLoaded(true);
     },
-    [chat.id, getModels],
+    [chat.id, ctx, editStage, getModels, notifyError, t],
   );
 
   useEffect(() => {
@@ -129,6 +129,7 @@ export default function ModelCtrl({
     setCurModel(ctx.getModel());
     loadModels(ctxProvider);
     return () => {
+      abortController.current?.abort();
       setCurProvider(undefined);
       setCurModel(undefined);
       setModels([]);
@@ -310,7 +311,11 @@ export default function ModelCtrl({
                 </MenuItem>
               ))
             ) : (
-              <MenuItem disabled>{t('Common.NoModels')}</MenuItem>
+              <MenuItem disabled>
+                {hasFetchError
+                  ? t('Provider.Model.FetchModelsFailed')
+                  : t('Common.NoModels')}
+              </MenuItem>
             )}
           </MenuList>
         </MenuPopover>
