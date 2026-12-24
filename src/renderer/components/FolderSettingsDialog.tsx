@@ -19,7 +19,7 @@ import {
 } from '@fluentui/react-components';
 import Mousetrap from 'mousetrap';
 import { useTranslation } from 'react-i18next';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import useChatStore from 'stores/useChatStore';
 import useAuthStore from 'stores/useAuthStore';
 import { IChatModelConfig, IChatProviderConfig } from 'providers/types';
@@ -51,6 +51,8 @@ export default function FolderSettingsDialog({
   );
   const { t } = useTranslation();
   const [models, setModels] = useState<IChatModelConfig[]>([]);
+  const [loadingModels, setLoadingModels] = useState(false);
+  const loadRequestIdRef = useRef(0);
   const { updateFolder, updateChat, editStage } = useChatStore();
   const [folderProvider, setFolderProvider] = useState('');
   const [folderModel, setFolderModel] = useState('');
@@ -69,15 +71,33 @@ export default function FolderSettingsDialog({
 
   const loadModels = useCallback(
     async (providerName: string) => {
-      const $models = await getModels(getAvailableProvider(providerName));
-      setModels($models);
-      const $model =
-        find($models, { name: folder?.model }) ||
-        find($models, { isDefault: true }) ||
-        $models[0];
-      setFolderModel($model.name);
+      const requestId = ++loadRequestIdRef.current;
+      setLoadingModels(true);
+      setModels([]);
+      setFolderModel('');
+      try {
+        const fetched = await getModels(getAvailableProvider(providerName));
+        if (requestId !== loadRequestIdRef.current) return;
+        const $models = fetched.filter(
+          (model) => model.name !== ERROR_MODEL,
+        );
+        setModels($models);
+        const $model =
+          find($models, { name: folder?.model }) ||
+          find($models, { isDefault: true }) ||
+          $models[0];
+        setFolderModel($model?.name || '');
+      } catch {
+        if (requestId !== loadRequestIdRef.current) return;
+        setModels([]);
+        setFolderModel('');
+      } finally {
+        if (requestId === loadRequestIdRef.current) {
+          setLoadingModels(false);
+        }
+      }
     },
-    [folder?.id, folder?.model, models],
+    [folder?.model, getAvailableProvider, getModels],
   );
 
   const subChats = useMemo(() => {
@@ -86,6 +106,13 @@ export default function FolderSettingsDialog({
   }, [chats, folder]);
 
   const onConfirm = useCallback(async () => {
+    if (
+      !folderModel ||
+      folderModel === ERROR_MODEL ||
+      !models.some((m) => m.name === folderModel)
+    ) {
+      return;
+    }
     await updateFolder({
       id: folder?.id as string,
       provider: folderProvider,
@@ -116,11 +143,17 @@ export default function FolderSettingsDialog({
     setOpen(false);
   }, [
     setOpen,
+    folderProvider,
     folderModel,
     folderSystemMessage,
     folderTemperature,
     folder?.id,
     subChats,
+    models,
+    chat.id,
+    updateFolder,
+    updateChat,
+    editStage,
   ]);
 
   const onTemperatureChange = useCallback(
@@ -169,10 +202,13 @@ export default function FolderSettingsDialog({
   }, [open]);
 
   useEffect(() => {
-    if (folderProvider) {
+    if (open && folderProvider) {
       loadModels(folderProvider);
     }
-  }, [folderProvider]);
+    return () => {
+      loadRequestIdRef.current += 1;
+    };
+  }, [open, folderProvider, loadModels]);
 
   return (
     <Dialog open={open}>
@@ -275,7 +311,12 @@ export default function FolderSettingsDialog({
               <Button
                 appearance="primary"
                 onClick={() => onConfirm()}
-                disabled={folderModel === ERROR_MODEL}
+                disabled={
+                  loadingModels ||
+                  !folderModel ||
+                  folderModel === ERROR_MODEL ||
+                  !models.some((m) => m.name === folderModel)
+                }
               >
                 {t('Common.Save')}
               </Button>
